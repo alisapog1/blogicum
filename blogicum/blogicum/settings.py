@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = 'django-insecure-7j0im5m7w%#67+zbr*3h2c$k1t26vlayv81h^x@pnr=v1g^*75'
 
-DEBUG = True
+DEBUG = True  # режим отладки для разработки
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
 
@@ -81,12 +81,12 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Надо исправить:
 # По ТЗ админка на русском обязательна, так что нужно тут установить ru-RU.
-LANGUAGE_CODE = 'ru-RU'
+LANGUAGE_CODE = 'ru-RU'  # локализация админки на русский
 
 # Можно лучше:
 # Так же предлагаем найти тут свой город или Москву -
 # https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
-TIME_ZONE = 'Asia/Irkutsk'
+TIME_ZONE = 'Asia/Irkutsk'  # часовой пояс проекта
 
 USE_I18N = True
 
@@ -111,5 +111,5 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Email настройки
-EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'  # письма в файлы
 EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'

@@ -12,6 +12,7 @@ User = get_user_model()
 
 
 def filtered_select_posts(posts):
+    """фильтрует и оптимизирует queryset публикаций."""
     return posts.select_related(
         'author', 'category', 'location'
     ).filter(
@@ -22,6 +23,7 @@ def filtered_select_posts(posts):
 
 
 def index(request):
+    """главная страница с пагинацией."""
     post_list = filtered_select_posts(Post.objects)
     paginator = Paginator(post_list, POSTS_BY_PAGE)
     page_number = request.GET.get('page')
@@ -30,6 +32,7 @@ def index(request):
 
 
 def post_detail(request, post_id):
+    """страница отдельной публикации с комментариями."""
     post = get_object_or_404(Post, id=post_id)
     if post.author != request.user:
         post = get_object_or_404(
@@ -46,6 +49,7 @@ def post_detail(request, post_id):
 
 
 def category_posts(request, category_slug):
+    """страница категории с пагинацией."""
     category = get_object_or_404(
         Category, slug=category_slug, is_published=True
     )
@@ -60,6 +64,7 @@ def category_posts(request, category_slug):
 
 
 def registration(request):
+    """регистрация нового пользователя."""
     if request.method == 'POST':
         form = RegistrationForm(request.POST)
         if form.is_valid():
@@ -72,6 +77,7 @@ def registration(request):
 
 
 def profile(request, username):
+    """профиль пользователя с его публикациями."""
     user = get_object_or_404(User, username=username)
     if request.user == user:
         post_list = Post.objects.filter(author=user).select_related(
@@ -92,6 +98,7 @@ def profile(request, username):
 
 @login_required
 def edit_profile(request):
+    """редактирование профиля текущего пользователя."""
     user = request.user
     if request.method == 'POST':
         form = ProfileEditForm(request.POST, instance=user)
@@ -105,6 +112,7 @@ def edit_profile(request):
 
 @login_required
 def create_post(request):
+    """создание новой публикации."""
     if request.method == 'POST':
         form = PostForm(request.POST, request.FILES)
         if form.is_valid():
@@ -119,6 +127,7 @@ def create_post(request):
 
 @login_required
 def edit_post(request, post_id):
+    """редактирование публикации (только автор)."""
     post = get_object_or_404(Post, id=post_id)
     if post.author != request.user:
         return redirect('blog:post_detail', post_id=post.id)
@@ -135,6 +144,7 @@ def edit_post(request, post_id):
 
 @login_required
 def add_comment(request, post_id):
+    """добавление комментария к публикации."""
     post = get_object_or_404(Post, id=post_id)
     form = CommentForm(request.POST or None)
     if form.is_valid():
@@ -147,6 +157,7 @@ def add_comment(request, post_id):
 
 @login_required
 def edit_comment(request, post_id, comment_id):
+    """редактирование комментария (только автор)."""
     comment = get_object_or_404(Comment, id=comment_id, post_id=post_id)
     if comment.author != request.user:
         return redirect('blog:post_detail', post_id=post_id)
@@ -166,6 +177,7 @@ def edit_comment(request, post_id, comment_id):
 
 @login_required
 def delete_post(request, post_id):
+    """удаление публикации (только автор)."""
     post = get_object_or_404(Post, id=post_id)
     if post.author != request.user:
         return redirect('blog:post_detail', post_id=post_id)
@@ -178,6 +190,7 @@ def delete_post(request, post_id):
 
 @login_required
 def delete_comment(request, post_id, comment_id):
+    """удаление комментария (только автор)."""
     comment = get_object_or_404(Comment, id=comment_id, post_id=post_id)
     if comment.author != request.user:
         return redirect('blog:post_detail', post_id=post_id)

@@ -1,10 +1,13 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
+from .models import Post, Comment
+
 User = get_user_model()
 
 
 class RegistrationForm(forms.ModelForm):
+    """форма регистрации нового пользователя."""
     password1 = forms.CharField(label='Пароль', widget=forms.PasswordInput)
     password2 = forms.CharField(label='Повторите пароль', widget=forms.PasswordInput)
 
@@ -13,6 +16,7 @@ class RegistrationForm(forms.ModelForm):
         fields = ('username', 'first_name', 'last_name', 'email')
 
     def clean_password2(self):
+        """проверяет совпадение паролей."""
         password1 = self.cleaned_data.get('password1')
         password2 = self.cleaned_data.get('password2')
         if password1 and password2 and password1 != password2:
@@ -20,6 +24,7 @@ class RegistrationForm(forms.ModelForm):
         return password2
 
     def save(self, commit=True):
+        """сохраняет пользователя с зашифрованным паролем."""
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password1'])
         if commit:
@@ -28,15 +33,14 @@ class RegistrationForm(forms.ModelForm):
 
 
 class ProfileEditForm(forms.ModelForm):
+    """форма редактирования профиля."""
     class Meta:
         model = User
         fields = ('first_name', 'last_name', 'username', 'email')
 
 
-from .models import Post
-from django import forms
-
 class PostForm(forms.ModelForm):
+    """форма создания и редактирования публикации."""
     class Meta:
         model = Post
         fields = ('title', 'text', 'pub_date', 'location', 'category', 'image')
@@ -45,9 +49,8 @@ class PostForm(forms.ModelForm):
         }
 
 
-from .models import Comment
-
 class CommentForm(forms.ModelForm):
+    """форма для комментариев."""
     class Meta:
         model = Comment
         fields = ('text',)
