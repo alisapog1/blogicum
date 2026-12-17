@@ -18,9 +18,10 @@ class Category(PublishedAndCreatedAt):
         unique=True
     )
 
-    class Meta(PublishedAndCreatedAt.Meta):
+    class Meta:
         verbose_name = 'категория'
         verbose_name_plural = 'Категории'
+        ordering = ('created_at', )
 
     def __str__(self) -> str:
         return self.title[:STR_LENGTH]
@@ -30,9 +31,10 @@ class Location(PublishedAndCreatedAt):
     """модель местоположения."""
     name = models.CharField('Название места', max_length=FIELDS_MAX_LENGTH)
 
-    class Meta(PublishedAndCreatedAt.Meta):
+    class Meta:
         verbose_name = 'местоположение'
         verbose_name_plural = 'Местоположения'
+        ordering = ('created_at', )
 
     def __str__(self) -> str:
         return self.name[:STR_LENGTH]
@@ -87,7 +89,7 @@ class Comment(PublishedAndCreatedAt):
     )
     text = models.TextField('Текст комментария')
 
-    class Meta(PublishedAndCreatedAt.Meta):
+    class Meta:
         verbose_name = 'комментарий'
         verbose_name_plural = 'Комментарии'
         ordering = ('created_at', )
