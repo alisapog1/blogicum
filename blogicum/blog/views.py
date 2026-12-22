@@ -27,6 +27,21 @@ def author_required(view_func):
     return wrapper
 
 
+
+
+
+def comment_author_required(view_func):
+    """декоратор: доступ к комментарию только его автору."""
+    @wraps(view_func)
+    @login_required
+    def wrapper(request, post_id, comment_id, *args, **kwargs):
+        comment = get_object_or_404(Comment, id=comment_id, post_id=post_id)
+        if comment.author != request.user:
+            return redirect('blog:post_detail', post_id=post_id)
+        return view_func(request, post_id, comment_id, *args, **kwargs)
+    return wrapper
+
+
 def published_queryset(posts=None):
     """queryset опубликованных публикаций (с учётом отсутствующей категории)."""
     if posts is None:
@@ -168,7 +183,7 @@ def edit_post(request, post_id):
 def add_comment(request, post_id):
     """добавление комментария к публикации."""
     post = get_object_or_404(published_queryset(), id=post_id)
-    form = CommentForm(request.POST or None)
+    form = CommentForm(request.POST if request.method == 'POST' else None)
     if form.is_valid():
         comment = form.save(commit=False)
         comment.author = request.user
@@ -183,14 +198,11 @@ def add_comment(request, post_id):
     })
 
 
-@login_required
+@comment_author_required
 def edit_comment(request, post_id, comment_id):
     """редактирование комментария (только автор)."""
     comment = get_object_or_404(Comment, id=comment_id, post_id=post_id)
-    if comment.author != request.user:
-        return redirect('blog:post_detail', post_id=post_id)
-
-    form = CommentForm(request.POST or None, instance=comment)
+    form = CommentForm(request.POST if request.method == 'POST' else None, instance=comment)
     if form.is_valid():
         form.save()
         return redirect('blog:post_detail', post_id=post_id)
@@ -213,13 +225,10 @@ def delete_post(request, post_id):
     return render(request, 'blog/delete_confirm.html', {'post': post})
 
 
-@login_required
+@comment_author_required
 def delete_comment(request, post_id, comment_id):
     """удаление комментария (только автор)."""
     comment = get_object_or_404(Comment, id=comment_id, post_id=post_id)
-    if comment.author != request.user:
-        return redirect('blog:post_detail', post_id=post_id)
-
     if request.method == 'POST':
         comment.delete()
         return redirect('blog:post_detail', post_id=post_id)
