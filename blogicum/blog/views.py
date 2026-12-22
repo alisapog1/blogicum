@@ -1,51 +1,73 @@
+from functools import wraps
+
 from django.contrib.auth import login, get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.timezone import now
 
-from core.constants import POSTS_BY_PAGE
+from core.constants import POSTS_PER_PAGE
 from .forms import ProfileEditForm, RegistrationForm, PostForm, CommentForm
 from .models import Category, Post, Comment
 
 User = get_user_model()
 
 
-def get_posts(posts=None, only_published=True):
-    """возвращает отфильтрованный и оптимизированный queryset публикаций."""
+def author_required(view_func):
+    """декоратор: доступ к объекту только его автору."""
+    @wraps(view_func)
+    @login_required
+    def wrapper(request, post_id, *args, **kwargs):
+        post = get_object_or_404(Post, id=post_id)
+        if post.author != request.user:
+            return redirect('blog:post_detail', post_id=post_id)
+        return view_func(request, post_id, *args, **kwargs)
+    return wrapper
+
+
+def published_queryset(posts=None):
+    """queryset опубликованных публикаций (с учётом отсутствующей категории)."""
     if posts is None:
         posts = Post.objects.all()
-    queryset = posts.select_related('author', 'category', 'location')
-    if only_published:
-        queryset = queryset.filter(
-            is_published=True,
-            pub_date__lte=now(),
-            category__is_published=True,
-        )
-    return queryset.annotate(comment_count=Count('comments')).order_by('-pub_date')
+    return posts.select_related('author', 'category', 'location').annotate(
+        comment_count=Count('comments')
+    ).filter(
+        Q(category__is_published=True) | Q(category__isnull=True),
+        is_published=True,
+        pub_date__lte=now(),
+    ).order_by('-pub_date')
+
+
+def get_posts(posts=None):
+    """общий queryset публикаций с аннотацией числа комментариев."""
+    if posts is None:
+        posts = Post.objects.all()
+    return posts.select_related('author', 'category', 'location').annotate(
+        comment_count=Count('comments')
+    ).order_by('-pub_date')
 
 
 def paginate(request, queryset):
-    """разбивает queryset на страницы по POSTS_BY_PAGE."""
-    paginator = Paginator(queryset, POSTS_BY_PAGE)
+    """разбивает queryset на страницы по POSTS_PER_PAGE."""
+    paginator = Paginator(queryset, POSTS_PER_PAGE)
     return paginator.get_page(request.GET.get('page'))
 
 
 def index(request):
     """главная страница с пагинацией."""
-    post_list = get_posts()
+    post_list = published_queryset()
     page_obj = paginate(request, post_list)
     return render(request, 'blog/index.html', {'page_obj': page_obj})
 
 
 def post_detail(request, post_id):
     """страница отдельной публикации с комментариями."""
-    post = get_object_or_404(get_posts(only_published=False), id=post_id)
+    post = get_object_or_404(Post, id=post_id)
     is_public = (
         post.is_published
-        and post.category.is_published
+        and (post.category is None or post.category.is_published)
         and post.pub_date <= now()
     )
     if not is_public and post.author != request.user:
@@ -64,7 +86,7 @@ def category_posts(request, category_slug):
     category = get_object_or_404(
         Category, slug=category_slug, is_published=True
     )
-    post_list = get_posts(category.posts)
+    post_list = published_queryset(category.posts)
     page_obj = paginate(request, post_list)
     return render(request, 'blog/category.html', {
         'page_obj': page_obj,
@@ -89,9 +111,9 @@ def profile(request, username):
     """профиль пользователя с его публикациями."""
     user = get_object_or_404(User, username=username)
     if request.user == user:
-        post_list = get_posts(user.posts, only_published=False)
-    else:
         post_list = get_posts(user.posts)
+    else:
+        post_list = published_queryset(user.posts)
     page_obj = paginate(request, post_list)
     return render(request, 'blog/profile.html', {
         'profile': user,
@@ -128,13 +150,10 @@ def create_post(request):
     return render(request, 'blog/create.html', {'form': form})
 
 
-@login_required
+@author_required
 def edit_post(request, post_id):
     """редактирование публикации (только автор)."""
     post = get_object_or_404(Post, id=post_id)
-    if post.author != request.user:
-        return redirect('blog:post_detail', post_id=post.id)
-
     if request.method == 'POST':
         form = PostForm(request.POST, request.FILES, instance=post)
         if form.is_valid():
@@ -148,14 +167,20 @@ def edit_post(request, post_id):
 @login_required
 def add_comment(request, post_id):
     """добавление комментария к публикации."""
-    post = get_object_or_404(Post, id=post_id)
+    post = get_object_or_404(published_queryset(), id=post_id)
     form = CommentForm(request.POST or None)
     if form.is_valid():
         comment = form.save(commit=False)
         comment.author = request.user
         comment.post = post
         comment.save()
-    return redirect('blog:post_detail', post_id=post_id)
+        return redirect('blog:post_detail', post_id=post_id)
+    comments = post.comments.select_related('author')
+    return render(request, 'blog/detail.html', {
+        'post': post,
+        'comments': comments,
+        'form': form,
+    })
 
 
 @login_required
@@ -178,17 +203,14 @@ def edit_comment(request, post_id, comment_id):
     })
 
 
-@login_required
+@author_required
 def delete_post(request, post_id):
     """удаление публикации (только автор)."""
     post = get_object_or_404(Post, id=post_id)
-    if post.author != request.user:
-        return redirect('blog:post_detail', post_id=post_id)
-
     if request.method == 'POST':
         post.delete()
         return redirect('blog:profile', username=request.user.username)
-    return render(request, 'blog/create.html', {'form': None, 'post': post})
+    return render(request, 'blog/delete_confirm.html', {'post': post})
 
 
 @login_required
@@ -201,4 +223,8 @@ def delete_comment(request, post_id, comment_id):
     if request.method == 'POST':
         comment.delete()
         return redirect('blog:post_detail', post_id=post_id)
-    return render(request, 'blog/comment.html', {'comment': comment})
+    post = comment.post
+    return render(request, 'blog/delete_confirm.html', {
+        'comment': comment,
+        'post': post,
+    })
